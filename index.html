@@ -24,25 +24,27 @@ async function loadCloud() {
     if (!response.ok) throw new Error('No se pudo cargar el menú');
     const data = await response.json();
 
-    products = data.products.map(p => {
-      const original = seed.find(s => s.name === p.name);
-      return {
-        ...(original || {}),
-        id: original ? original.id : String(p.id),
-        cloudId: String(p.id),
-        name: p.name,
-        desc: p.description || original?.desc || '',
-        category: ({
-          hamburguesas: 'Hamburguesas',
-          lomitos: 'Lomitos',
-          papas: 'Papas',
-          panchos: 'Otros'
-        })[p.category] || original?.category || 'Otros',
-        price: Number(p.price),
-        image: p.image_url || original?.image || '',
-        active: Number(p.available) === 1
-      };
-    });
+products = data.products.map(p => {
+  const original = seed.find(s => s.name === p.name);
+  const categories = {
+    hamburguesas: 'Hamburguesas',
+    lomitos: 'Lomitos',
+    papas: 'Papas',
+    panchos: 'Otros'
+  };
+
+  return {
+    ...original,
+    id: original ? original.id : String(p.id),
+    cloudId: String(p.id),
+    name: p.name,
+    desc: (original && original.desc) || p.description || '',
+    category: categories[p.category] || (original ? original.category : 'Otros'),
+    price: Number(p.price),
+    image: p.image_url || (original && original.image) || '',
+    active: Number(p.available) === 1
+  };
+});
 
     render();
     updateBar();
