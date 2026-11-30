@@ -25,7 +25,7 @@ async function loadCloud() {
     const data = await response.json();
 
 products = data.products.map(p => {
-  const original = seed.find(s => s.name === p.name);
+  const original = seed.find(s => s.name.trim().toLowerCase() === String(p.name).trim().toLowerCase());
   const categories = {
     hamburguesas: 'Hamburguesas',
     lomitos: 'Lomitos',
