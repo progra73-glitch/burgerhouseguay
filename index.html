@@ -59,7 +59,7 @@ function openAdmin(){if(!adminSession){requireAdmin();return;}show(`<h2>Panel Bu
 function adminLogout() {
   adminSession = null;
   closePanel();
-}{await sb.auth.signOut();adminSession=null;closePanel()}
+}
 function newItem(){products.push({id:'nuevo'+Date.now(),name:'Nuevo producto',price:0,desc:'',category:'Bebidas',image:'',active:false});editItem(products.length-1)}
 function editItem(i){const p=products[i];show(`<div class="row"><h2>Editar producto</h2><button class="secondary" onclick="requireAdmin()">← Volver</button></div><label>Nombre</label><input id="en" value="${esc(p.name)}"><label>Precio base</label><input id="ep" type="number" value="${p.price}"><label>Descripción</label><textarea id="ed" rows="3">${esc(p.desc)}</textarea><label>Categoría</label><select id="ec">${['Hamburguesas','Lomitos','Papas','Otros','Bebidas'].map(c=>`<option ${p.category===c?'selected':''}>${c}</option>`).join('')}</select><label>Nueva foto</label><input type="file" accept="image/*" id="ei"><label><input type="checkbox" id="ea" style="width:auto" ${p.active!==false?'checked':''}> Mostrar producto</label><button style="width:100%" onclick="saveEdit(${i})">Guardar cambios online</button>`)}
 
