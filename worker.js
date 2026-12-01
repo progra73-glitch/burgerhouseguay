@@ -1,4 +1,3 @@
-
 function json(data, status = 200) {
   return Response.json(data, { status });
 }
@@ -51,6 +50,44 @@ export default {
       }
     }
 
+    if (url.pathname === "/api/orders" && request.method === "POST") {
+      try {
+        const body = await request.json();
+
+        if (
+          !Array.isArray(body.items) ||
+          body.items.length === 0 ||
+          !["Envío", "Retiro"].includes(body.delivery) ||
+          !["Efectivo", "Transferencia"].includes(body.payment)
+        ) {
+          return json({ error: "Datos del pedido incompletos" }, 400);
+        }
+
+        if (body.delivery === "Envío" && !String(body.address || "").trim()) {
+          return json({ error: "Falta la dirección de entrega" }, 400);
+        }
+
+        const result = await env.DB.prepare(`
+          INSERT INTO orders
+          (customer, phone, delivery, address, payment, items, total, notes)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        `).bind(
+          String(body.customer || "").trim(),
+          String(body.phone || ""),
+          body.delivery,
+          String(body.address || "").trim(),
+          body.payment,
+          JSON.stringify(body.items),
+          Math.max(0, Number(body.total) || 0),
+          String(body.notes || "").trim()
+        ).run();
+
+        return json({ success: true, orderId: result.meta.last_row_id }, 201);
+      } catch (error) {
+        return json({ error: "No se pudo guardar el pedido" }, 500);
+      }
+    }
+
     if (url.pathname === "/api/admin/login" && request.method === "POST") {
       if (!env.ADMIN_PASSWORD) {
         return json({ error: "Falta configurar la contraseña" }, 500);
@@ -65,13 +102,28 @@ export default {
         JSON.stringify({ exp: Date.now() + 8 * 60 * 60 * 1000 })
       ));
 
-      return json({ token: payload + "." + await sign(payload, env.ADMIN_PASSWORD) });
+      return json({
+        token: payload + "." + await sign(payload, env.ADMIN_PASSWORD)
+      });
     }
 
     if (url.pathname.startsWith("/api/admin/")) {
-      if (!env.ADMIN_PASSWORD ||
-          !(await validToken(request, env.ADMIN_PASSWORD))) {
+      if (
+        !env.ADMIN_PASSWORD ||
+        !(await validToken(request, env.ADMIN_PASSWORD))
+      ) {
         return json({ error: "No autorizado" }, 401);
+      }
+
+      if (url.pathname === "/api/admin/orders" && request.method === "GET") {
+        try {
+          const { results } = await env.DB.prepare(
+            "SELECT * FROM orders ORDER BY id DESC LIMIT 100"
+          ).all();
+          return json({ orders: results });
+        } catch {
+          return json({ error: "No se pudieron consultar los pedidos" }, 500);
+        }
       }
 
       const match = url.pathname.match(/^\/api\/admin\/products\/(\d+)$/);
@@ -81,12 +133,12 @@ export default {
         const p = await request.json();
 
         try {
-          await env.DB.prepare(
-            `UPDATE products SET
+          await env.DB.prepare(`
+            UPDATE products SET
               name = ?, description = ?, category = ?,
               price = ?, image_url = ?, available = ?
-             WHERE id = ?`
-          ).bind(
+            WHERE id = ?
+          `).bind(
             p.name, p.description || "", p.category,
             Number(p.price), p.image_url || "",
             p.available ? 1 : 0, id
