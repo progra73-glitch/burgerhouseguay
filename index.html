@@ -205,7 +205,24 @@ async function sendOrder(){
 }
 
 async function toggleOrders(){ordersEnabled=!ordersEnabled;try{if(!adminSession)throw new Error('Ingresá como administrador.');const {error}=await sb.from('store_settings').upsert({id:1,orders_enabled:ordersEnabled});if(error)throw error;updateOrdersUI();openAdmin();}catch(e){ordersEnabled=!ordersEnabled;alert('No se pudo guardar el estado online: '+e.message)}}
-function updateOrdersUI(){const b=document.querySelector('.bar button');if(b){b.disabled=!ordersEnabled;b.textContent=ordersEnabled?'🛒 Mi pedido · '+cart.reduce((s,x)=>s+x.qty,0)+' productos · '+money(sum()):'Pedidos online pausados · Ver menú disponible';}const n=document.getElementById('orderStatus');if(n){n.textContent=ordersEnabled?'🟢 Pedidos online habilitados':'⏸ Pedidos online pausados · El menú sigue disponible';}}
+
+function updateOrdersUI(){
+  const b=document.querySelector('.bar button');
+  if(b){
+    if(ordersEnabled){
+      b.innerHTML='🛒 Mi pedido · <span id="count">'+cart.reduce((s,x)=>s+x.qty,0)+'</span> productos · <span id="barTotal">'+money(sum())+'</span>';
+    }else{
+      b.textContent='Pedidos online pausados · Ver menú disponible';
+    }
+  }
+  const n=document.getElementById('orderStatus');
+  if(n){
+    n.textContent=ordersEnabled
+      ?'🟢 Pedidos online habilitados'
+      :'⏸ Pedidos online pausados · El menú sigue disponible';
+  }
+  }
+  
 function openAdmin(){if(!adminSession){requireAdmin();return;}show(`<h2>Panel Burger House</h2><p id="orderStatus" class="note">${ordersEnabled?'🟢 Pedidos online habilitados':'⏸ Pedidos online pausados'}</p><div class="row"><b>${ordersEnabled?'Pedidos habilitados':'Pedidos pausados'}</b><button onclick="toggleOrders()">${ordersEnabled?'Pausar pedidos':'Activar pedidos'}</button></div><hr><div class="row"><h2>Editar menú</h2><button class="secondary" onclick="closePanel()">✕</button></div>${products.map((p,i)=>`<div class="row"><div><b>${esc(p.name)}</b><div class="muted">${money(p.price)} · ${p.active===false?'Oculto':'Visible'}</div></div><button class="secondary" onclick="editItem(${i})">Editar</button></div>`).join('')}<button onclick="newItem()">+ Nuevo producto</button><button class="secondary" style="width:100%;margin-top:12px" onclick="adminLogout()">Cerrar sesión</button>`)}
 async function adminLogout(){await sb.auth.signOut();adminSession=null;closePanel()}
 function newItem(){products.push({id:'nuevo'+Date.now(),name:'Nuevo producto',price:0,desc:'',category:'Bebidas',image:'',active:false});editItem(products.length-1)}
