@@ -192,7 +192,10 @@ async function sendOrder(){
       alert(result.error||'No se pudo guardar el pedido.');
       return;
     }
-
+cart=[];
+category='Todos';
+render();
+closePanel();
     if(whatsapp){
       whatsapp.location.href='https://wa.me/5493444526821?text='+encodeURIComponent(msg);
     }else{
