@@ -136,7 +136,74 @@ function sum(){return cart.reduce((s,x)=>s+x.price*x.qty,0)}function updateBar()
 }
 function openCart(){if(!ordersEnabled){show('<h2>Pedidos online pausados</h2><p>Por el momento no estamos tomando pedidos por WhatsApp. Podés seguir viendo nuestro menú y acercarte a la ventanilla.</p><button onclick="closePanel()">Entendido</button>');return;}show(`<div class="row"><h2>Tu pedido</h2><button class="secondary" onclick="closePanel()">✕</button></div>${cart.length?cart.map((x,i)=>`<div class="row"><div><b>${esc(x.name)}</b><div class="muted">${esc(x.variant)} ${x.fries?'· Con papas':''} ${x.extraMeat?'· Extra carne ×'+x.extraMeat:''} ${x.extraCheddar?'· Extra cheddar ×'+x.extraCheddar:''}<br>${money(x.price)} c/u</div></div><div class="qty"><button class="secondary" onclick="changeQty(${i},-1)">−</button>${x.qty}<button class="secondary" onclick="changeQty(${i},1)">+</button></div></div>`).join(''):'<p class="muted">Todavía no agregaste productos.</p>'}<hr><div class="row"><b>Total productos</b><span class="total">${money(sum())}</span></div><p class="note">El costo de cadetería se abona aparte y no está incluido.</p>${cart.length?`<label>Entrega</label><select id="delivery" onchange="document.getElementById('addressBox').classList.toggle('hidden',this.value!=='Envío')"><option>Envío</option><option>Retiro</option></select><div id="addressBox"><label>Dirección de envío</label><input id="address" placeholder="Calle, número y referencia"></div><label>Forma de pago</label><select id="payment" onchange="document.getElementById('transferBox').classList.toggle('hidden',this.value!=='Transferencia')"><option>Efectivo</option><option>Transferencia</option></select><div id="transferBox" class="hidden" style="margin-top:12px;padding:14px;border:1px solid #a5c7ba;border-radius:12px"><b>Datos para transferencia</b><p>Alias: <strong>Burgerguay</strong> <button class="secondary" style="width:auto;padding:5px 10px" onclick="navigator.clipboard?.writeText('Burgerguay')">Copiar</button></p><p>Titular: Eduardo Javier Pereyra</p><small>Verificá que el titular coincida antes de transferir.</small></div><label>Nombre</label><input id="customer" placeholder="Tu nombre"><label>Observaciones (opcional)</label><textarea id="notes" rows="2" placeholder="Aclaraciones del pedido"></textarea><button style="width:100%;margin-top:20px" onclick="sendOrder()">Enviar pedido por WhatsApp ↗</button>`:''}`)}
 function changeQty(i,n){cart[i].qty+=n;if(cart[i].qty<=0)cart.splice(i,1);updateBar();openCart()}
-function sendOrder(){if(!ordersEnabled){alert('Los pedidos online están pausados.');return;}const delivery=document.getElementById('delivery').value,address=document.getElementById('address').value.trim(),customer=document.getElementById('customer').value.trim(),payment=document.getElementById('payment').value,notes=document.getElementById('notes').value.trim();if(delivery==='Envío'&&!address)return alert('Ingresá la dirección de entrega.');let msg=['🍔 *PEDIDO BURGER HOUSE*',...cart.map(x=>`${x.qty} × ${x.name}${x.variant?' ('+x.variant+')':''}${x.fries?' + papas':''}${x.extraMeat?' + '+x.extraMeat+' extra carne':''}${x.extraCheddar?' + '+x.extraCheddar+' extra cheddar':''} — ${money(x.price*x.qty)}`),'','*Total productos:* '+money(sum()),'*Entrega:* '+delivery+(delivery==='Envío'?' — '+address:''),'*Pago:* '+payment,payment==='Transferencia'?'*Alias:* Burgerguay — *Titular:* Eduardo Javier Pereyra':'',customer?'*Nombre:* '+customer:'',notes?'*Observaciones:* '+notes:'',delivery==='Envío'?'*Cadetería se paga aparte.*':''].filter(Boolean).join('\n');window.open('https://wa.me/5493444526821?text='+encodeURIComponent(msg),'_blank')}
+
+async function sendOrder(){
+  if(!ordersEnabled){
+    alert('Los pedidos online están pausados.');
+    return;
+  }
+
+  const delivery=document.getElementById('delivery').value;
+  const address=document.getElementById('address').value.trim();
+  const customer=document.getElementById('customer').value.trim();
+  const payment=document.getElementById('payment').value;
+  const notes=document.getElementById('notes').value.trim();
+
+  if(delivery==='Envío'&&!address){
+    alert('Ingresá la dirección de entrega.');
+    return;
+  }
+
+  const msg=[
+    '🍔 *PEDIDO BURGER HOUSE*',
+    ...cart.map(x=>`${x.qty} × ${x.name}${x.variant?' ('+x.variant+')':''}${x.fries?' + papas':''}${x.extraMeat?' + '+x.extraMeat+' extra carne':''}${x.extraCheddar?' + '+x.extraCheddar+' extra cheddar':''} — ${money(x.price*x.qty)}`),
+    '',
+    '*Total productos:* '+money(sum()),
+    '*Entrega:* '+delivery+(delivery==='Envío'?' — '+address:''),
+    '*Pago:* '+payment,
+    payment==='Transferencia'?'*Alias:* Burgerguay — *Titular:* Eduardo Javier Pereyra':'',
+    customer?'*Nombre:* '+customer:'',
+    notes?'*Observaciones:* '+notes:'',
+    delivery==='Envío'?'*Cadetería se paga aparte.*':''
+  ].filter(Boolean).join('\n');
+
+  const whatsapp=window.open('about:blank','_blank');
+
+  try{
+    const response=await fetch('/api/orders',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        customer,
+        phone:'',
+        delivery,
+        address,
+        payment,
+        items:cart,
+        total:sum(),
+        notes
+      })
+    });
+
+    const result=await response.json();
+
+    if(!response.ok||!result.success){
+      if(whatsapp) whatsapp.close();
+      alert(result.error||'No se pudo guardar el pedido.');
+      return;
+    }
+
+    if(whatsapp){
+      whatsapp.location.href='https://wa.me/5493444526821?text='+encodeURIComponent(msg);
+    }else{
+      window.location.href='https://wa.me/5493444526821?text='+encodeURIComponent(msg);
+    }
+  }catch(error){
+    if(whatsapp) whatsapp.close();
+    alert('No se pudo conectar para guardar el pedido. Intentá nuevamente.');
+  }
+}
+
 async function toggleOrders(){ordersEnabled=!ordersEnabled;try{if(!adminSession)throw new Error('Ingresá como administrador.');const {error}=await sb.from('store_settings').upsert({id:1,orders_enabled:ordersEnabled});if(error)throw error;updateOrdersUI();openAdmin();}catch(e){ordersEnabled=!ordersEnabled;alert('No se pudo guardar el estado online: '+e.message)}}
 function updateOrdersUI(){const b=document.querySelector('.bar button');if(b){b.disabled=!ordersEnabled;b.textContent=ordersEnabled?'🛒 Mi pedido · '+cart.reduce((s,x)=>s+x.qty,0)+' productos · '+money(sum()):'Pedidos online pausados · Ver menú disponible';}const n=document.getElementById('orderStatus');if(n){n.textContent=ordersEnabled?'🟢 Pedidos online habilitados':'⏸ Pedidos online pausados · El menú sigue disponible';}}
 function openAdmin(){if(!adminSession){requireAdmin();return;}show(`<h2>Panel Burger House</h2><p id="orderStatus" class="note">${ordersEnabled?'🟢 Pedidos online habilitados':'⏸ Pedidos online pausados'}</p><div class="row"><b>${ordersEnabled?'Pedidos habilitados':'Pedidos pausados'}</b><button onclick="toggleOrders()">${ordersEnabled?'Pausar pedidos':'Activar pedidos'}</button></div><hr><div class="row"><h2>Editar menú</h2><button class="secondary" onclick="closePanel()">✕</button></div>${products.map((p,i)=>`<div class="row"><div><b>${esc(p.name)}</b><div class="muted">${money(p.price)} · ${p.active===false?'Oculto':'Visible'}</div></div><button class="secondary" onclick="editItem(${i})">Editar</button></div>`).join('')}<button onclick="newItem()">+ Nuevo producto</button><button class="secondary" style="width:100%;margin-top:12px" onclick="adminLogout()">Cerrar sesión</button>`)}
