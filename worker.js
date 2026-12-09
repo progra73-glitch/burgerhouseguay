@@ -125,7 +125,28 @@ export default {
           return json({ error: "No se pudieron consultar los pedidos" }, 500);
         }
       }
+if (url.pathname === "/api/admin/products" && request.method === "POST") {
+  try {
+    const p = await request.json();
+    const result = await env.DB.prepare(`
+      INSERT INTO products
+      (name, description, category, price, image_url, available, sort_order)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).bind(
+      p.name,
+      p.description || "",
+      p.category,
+      Number(p.price),
+      p.image_url || "",
+      p.available ? 1 : 0,
+      999
+    ).run();
 
+    return json({ ok: true, id: result.meta.last_row_id });
+  } catch (e) {
+    return json({ error: e.message }, 500);
+  }
+}
       const match = url.pathname.match(/^\/api\/admin\/products\/(\d+)$/);
 
       if (match && request.method === "PUT") {
