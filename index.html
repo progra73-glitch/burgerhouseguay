@@ -86,7 +86,7 @@ async function adminLogin(){
   }
   }
 async function persistCloud(){
-  if(!adminSession) throw new Error('Ingresá como administrador.');
+  if(!adminSession) throw new Error('Ingresá como administrador');
 
   const categories={
     'Hamburguesas':'hamburguesas',
@@ -97,30 +97,37 @@ async function persistCloud(){
   };
 
   for(const p of products){
-    if(!p.cloudId) throw new Error('Producto sin ID de Cloudflare: '+p.name);
-
-    const response=await fetch('/api/admin/products/'+p.cloudId,{
-      method:'PUT',
-      headers:{
-        'Content-Type':'application/json',
-        'Authorization':'Bearer '+adminSession
-      },
-      body:JSON.stringify({
-        name:p.name,
-        description:p.desc||'',
-        category:categories[p.category]||'otros',
-        price:Number(p.price)||0,
-        image_url:p.image||'',
-        available:p.active!==false
-      })
-    });
+    const isNew=!p.cloudId;
+    const response=await fetch(
+      '/api/admin/products'+(isNew?'':'/'+p.cloudId),
+      {
+        method:isNew?'POST':'PUT',
+        headers:{
+          'Content-Type':'application/json',
+          'Authorization':'Bearer '+adminSession
+        },
+        body:JSON.stringify({
+          name:p.name,
+          description:p.desc||'',
+          category:categories[p.category]||p.category,
+          price:Number(p.price)||0,
+          image_url:p.image||'',
+          available:p.active!==false
+        })
+      }
+    );
 
     const data=await response.json();
-    if(!response.ok) throw new Error(data.error||'Error al guardar '+p.name);
+    if(!response.ok) throw new Error(data.error||'Error al guardar');
+
+    if(isNew){
+      if(!data.id) throw new Error('No se recibió el ID del producto');
+      p.cloudId=data.id;
+    }
   }
 
   save();
-  }
+}
 async function setCategory(c){category=c;render();document.getElementById('menuTitle').textContent=c==='Todos'?'Elegí lo que más te gusta':c;document.getElementById('menuTitle').scrollIntoView({behavior:'smooth',block:'start'});}
 function render(){const cats=['Todos','Hamburguesas','Lomitos','Papas','Otros','Bebidas'];document.getElementById('tabs').innerHTML=cats.map(c=>`<button class="${category===c?'active':'secondary'}" data-category="${c}">${c}</button>`).join('');document.getElementById('products').innerHTML=products.filter(p=>p.active!==false&&(category==='Todos'||p.category===category)).map(p=>`<article class="card">${p.image?`<img class="photo" src="${p.image}" alt="${esc(p.name)}">`:`<div class="placeholder">${p.id==='pancho'?'🌭':'🍔'}</div>`}<div class="inner"><div class="name">${esc(p.name)}</div><div class="desc">${esc(p.desc)}</div><div class="actions"><span class="price">${p.id==='bandeja'||p.id==='paty'?'Desde ':''}${money(p.price)}</span><button onclick="configure('${p.id}')">Elegir +</button></div></div></article>`).join('')||'<p class="muted">Todavía no hay productos en esta categoría.</p>';updateBar()}
 function options(p){if(p.id==='paty')return [{name:'Simple',extra:0},{name:'Doble carne',extra:2000}];if(p.id==='bandeja')return [{name:'Clásicas',extra:0},{name:'Con cheddar',extra:1000},{name:'Completas (cheddar, panceta y verdeo)',extra:3000}];return [{name:'Normal',extra:0}]}
