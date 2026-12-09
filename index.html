@@ -169,7 +169,7 @@ async function sendOrder(){
     '*Entrega:* '+delivery+(delivery==='Envío'?' — '+address:''),
     '*Pago:* '+payment,
     payment==='Transferencia'?'*Alias:* Burgerguay — *Titular:* Eduardo Javier Pereyra':'',
-    customer?'*Nombre:* '+customer:'',
+    payment==='Transferencia'?'⚠️ *Enviá el comprobante de transferencia por WhatsApp para confirmar y comenzar a preparar tu pedido.*':'',customer?'*Nombre:* '+customer:'',
     notes?'*Observaciones:* '+notes:'',
     delivery==='Envío'?'*Cadetería se paga aparte.*':''
   ].filter(Boolean).join('\n');
